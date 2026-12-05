@@ -64,9 +64,10 @@ export async function getDashboard(viewer: CurrentUser) {
   }
   for (const r of pendingApprovals) focus.push({ key: `p-${r.id}`, area: "Time off", title: `Approve ${r.name}'s ${r.pto_type} request`, detail: `${r.start_date} → ${r.end_date} · ${r.days}d`, href: "/pto", due: r.start_date, severity: r.start_date <= soon ? "due" : "action" });
   for (const r of openHelp) {
-    const awaitingMe = admin ? r.status === "open" : r.status === "waiting_on_client";
-    if (!awaitingMe) continue;
-    focus.push({ key: `h-${r.id}`, area: "Help desk", title: r.subject, detail: admin ? `${r.requester} is waiting for a reply` : "Torrey Tools needs your reply", href: `/help-desk/${r.id}`, due: null, severity: r.priority === "urgent" ? "overdue" : "action" });
+    const consultantTurn = viewer.role === "consultant" && r.status === "open";
+    const requesterTurn = r.requested_by === viewer.id && r.status === "waiting_on_client";
+    if (!consultantTurn && !requesterTurn) continue;
+    focus.push({ key: `h-${r.id}`, area: "Help desk", title: r.subject, detail: consultantTurn ? `${r.requester} is waiting for a reply` : "Torrey Tools replied — your turn", href: `/help-desk/${r.id}`, due: null, severity: r.priority === "urgent" ? "overdue" : "action" });
   }
   for (const c of cases?.cases ?? []) {
     if (c.status !== "action_pending" && c.priority !== "high") continue;
