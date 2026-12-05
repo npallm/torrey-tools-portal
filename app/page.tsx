@@ -1,92 +1,170 @@
 import Link from "next/link";
-import { Badge } from "@/components/Badge";
 import { DatabaseNotice } from "@/components/DatabaseNotice";
-import { PageHeader } from "@/components/PageHeader";
-import { Card, Empty, Stat, label } from "@/components/hr/ui";
 import { requireUser } from "@/lib/auth/session";
 import { isDatabaseRequiredError } from "@/lib/server/common";
-import { getDashboard } from "@/lib/server/dashboard";
+import { getDashboard, type FocusSeverity } from "@/lib/server/dashboard";
 
 export const dynamic = "force-dynamic";
+
+const severityStyle: Record<FocusSeverity, { dot: string; label: string }> = {
+  overdue: { dot: "bg-rose-500", label: "Overdue" },
+  due: { dot: "bg-amber-400", label: "Due soon" },
+  action: { dot: "bg-sky-400", label: "To do" },
+};
+
+function shortDate(value: string) {
+  return new Date(`${value}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function Panel({ title, href, linkLabel, children }: { title: string; href?: string; linkLabel?: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white">
+      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+        <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+        {href && <Link href={href} className="text-xs font-medium text-brand-700 hover:underline">{linkLabel ?? "View all"}</Link>}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export default async function Dashboard() {
   const user = await requireUser("/");
   try {
     const data = await getDashboard(user);
-    const cards: { label: string; value: number; href: string; warn?: boolean }[] = [
-      { label: "Employees", value: data.headcount, href: "/employees" },
-      { label: "PTO awaiting your approval", value: data.pendingApprovals.length, href: "/pto" },
-      { label: "Your open checklist tasks", value: data.myTaskCount, href: "/onboarding", warn: data.overdueTaskCount > 0 },
-      { label: "Open help requests", value: data.openHelp.length, href: "/help-desk" },
+    const first = (user.displayName ?? user.email).split(/[ @]/)[0];
+    const asOfLabel = new Date(`${data.asOf}T00:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+    const overdue = data.focus.filter((item) => item.severity === "overdue").length;
+    const metrics = [
+      { label: "Employees", value: data.metrics.headcount, href: "/employees" },
+      { label: "On leave", value: data.metrics.onLeave, href: "/pto" },
+      { label: "Onboarding", value: data.metrics.onboarding, href: "/onboarding" },
+      { label: "Offboarding", value: data.metrics.offboarding, href: "/offboarding" },
+      ...(data.admin ? [{ label: "Open ER cases", value: data.metrics.activeCases, href: "/er-cases" }] : []),
+      { label: "Open help requests", value: data.metrics.openHelp, href: "/help-desk" },
     ];
-    if (data.compliance) {
-      cards.push(
-        { label: "On leave", value: data.onLeave, href: "/pto" },
-        { label: "Overdue compliance items", value: data.compliance.overdue.length, href: "/compliance", warn: data.compliance.overdue.length > 0 },
-        { label: "Overdue harassment training", value: data.compliance.overdueTraining, href: "/compliance", warn: data.compliance.overdueTraining > 0 },
-        { label: "Active ER cases", value: data.activeCases, href: "/er-cases" },
-      );
-    }
+    const quickActions = data.admin
+      ? [
+          { label: "Log a leave", href: "/pto" },
+          { label: "Start onboarding", href: "/onboarding" },
+          { label: "Start offboarding", href: "/offboarding" },
+          { label: "Open ER case", href: "/er-cases" },
+          { label: "Add a policy", href: "/documents" },
+          { label: "Workforce analytics", href: "/analytics" },
+        ]
+      : [
+          { label: "Request time off", href: "/pto" },
+          { label: "Ask Torrey Tools", href: "/help-desk" },
+          { label: "Documents", href: "/documents" },
+          { label: "Employee directory", href: "/employees" },
+        ];
+
     return (
-      <div>
-        <PageHeader title="Dashboard" subtitle="What needs attention across your people operations." />
-        {data.pendingAcknowledgements.length > 0 && (
-          <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            Please acknowledge: {data.pendingAcknowledgements.map((d, i) => <span key={d.id}>{i > 0 && ", "}<Link className="underline" href={`/documents/${d.id}`}>{d.title}</Link></span>)}
+      <div className="mx-auto max-w-6xl space-y-6">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-sm text-slate-500">{asOfLabel}</p>
+            <h1 className="text-2xl font-semibold text-slate-900">Good to see you, {first}</h1>
+            <p className="mt-1 text-sm text-slate-600">
+              {data.focus.length === 0
+                ? "Nothing needs your attention right now."
+                : `${data.focus.length} item${data.focus.length === 1 ? "" : "s"} need${data.focus.length === 1 ? "s" : ""} attention${overdue ? `, ${overdue} overdue` : ""}.`}
+            </p>
           </div>
-        )}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {cards.map((c) => <Stat key={c.label} label={c.label} value={c.value} href={c.href} tone={c.warn ? "warn" : undefined} />)}
-        </div>
-        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Card title="PTO awaiting approval">
-            {data.pendingApprovals.length === 0 ? <Empty>Nothing pending.</Empty> : (
-              <ul className="divide-y divide-slate-100">
-                {data.pendingApprovals.slice(0, 6).map((r) => (
-                  <li key={r.id} className="flex items-center justify-between py-2">
-                    <div><p className="text-sm font-medium">{r.name}</p><p className="text-xs text-slate-500">{label(r.pto_type)} · {r.start_date} → {r.end_date} ({r.days}d)</p></div>
-                    <Link href="/pto" className="text-sm text-brand-700 underline">Review</Link>
-                  </li>
-                ))}
-              </ul>
+          <nav aria-label="Quick actions" className="flex flex-wrap gap-2">
+            {quickActions.map((action) => (
+              <Link key={action.label} href={action.href} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-brand-500 hover:text-brand-700">
+                {action.label}
+              </Link>
+            ))}
+          </nav>
+        </header>
+
+        <section aria-label="Key numbers" className="grid grid-cols-2 divide-x divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
+          {metrics.map((metric) => (
+            <Link key={metric.label} href={metric.href} className="px-4 py-3 hover:bg-slate-50">
+              <p className="text-xl font-semibold text-slate-900">{metric.value}</p>
+              <p className="text-xs text-slate-500">{metric.label}</p>
+            </Link>
+          ))}
+        </section>
+
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+            <Panel title="Needs attention">
+              {data.focus.length === 0 ? (
+                <p className="px-5 py-6 text-sm text-slate-500">You&apos;re all caught up.</p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {data.focus.slice(0, 12).map((item) => (
+                    <li key={item.key}>
+                      <Link href={item.href} className="flex items-center gap-3 px-5 py-3 hover:bg-slate-50">
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${severityStyle[item.severity].dot}`} title={severityStyle[item.severity].label} aria-label={severityStyle[item.severity].label} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-slate-900">{item.title}</span>
+                          <span className="block truncate text-xs text-slate-500">{item.area} · {item.detail}</span>
+                        </span>
+                        {item.due && <span className={`shrink-0 text-xs ${item.severity === "overdue" ? "font-medium text-rose-700" : "text-slate-500"}`}>{shortDate(item.due)}</span>}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {data.focus.length > 12 && <p className="border-t border-slate-100 px-5 py-2 text-xs text-slate-500">+{data.focus.length - 12} more in the modules</p>}
+            </Panel>
+          </div>
+
+          <div className="space-y-6">
+            <Panel title="Next 30 days">
+              {data.timeline.length === 0 ? (
+                <p className="px-5 py-6 text-sm text-slate-500">No dates coming up.</p>
+              ) : (
+                <ol className="divide-y divide-slate-100">
+                  {data.timeline.map((item) => (
+                    <li key={item.key}>
+                      <Link href={item.href} className="flex gap-3 px-5 py-2.5 hover:bg-slate-50">
+                        <span className="w-12 shrink-0 text-xs font-semibold text-slate-700">{shortDate(item.date)}</span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm text-slate-900">{item.title}</span>
+                          <span className="block text-xs text-slate-500">{item.area}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </Panel>
+
+            {data.admin && (
+              <Panel title="Manager surveys" href="/surveys">
+                {data.openSurveys.length === 0 ? (
+                  <p className="px-5 py-4 text-sm text-slate-500">No survey is open. <Link href="/surveys/new" className="text-brand-700 hover:underline">Launch one</Link></p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {data.openSurveys.map((survey) => (
+                      <li key={survey.id}>
+                        <Link href={`/surveys/${survey.id}`} className="block px-5 py-3 hover:bg-slate-50">
+                          <span className="flex justify-between text-sm"><span className="truncate font-medium text-slate-900">{survey.title}</span><span className="text-slate-600">{Math.round(survey.responseRate ?? 0)}%</span></span>
+                          <span className="mt-1.5 block h-1.5 rounded-full bg-slate-100"><span className="block h-1.5 rounded-full bg-brand-500" style={{ width: `${Math.round(survey.responseRate ?? 0)}%` }} /></span>
+                          {survey.closesAt && <span className="mt-1 block text-xs text-slate-500">Closes {shortDate(survey.closesAt)}</span>}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
             )}
-          </Card>
-          <Card title="Your checklist tasks">
-            {data.myTasks.length === 0 ? <Empty>No open tasks.</Empty> : (
-              <ul className="divide-y divide-slate-100">
-                {data.myTasks.map((t) => (
-                  <li key={t.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-                    <div><Link href={`/${t.kind}`} className="font-medium text-brand-700 underline">{t.label}</Link><p className="text-xs text-slate-500">{t.workerName} · {t.kind}</p></div>
-                    <span className={`whitespace-nowrap text-xs ${t.overdue ? "font-semibold text-rose-700" : "text-slate-500"}`}>{t.due_date}</span>
-                  </li>
-                ))}
-              </ul>
+
+            {data.myTimeOff.length > 0 && (
+              <Panel title="Your pending time off" href="/pto">
+                <ul className="divide-y divide-slate-100">
+                  {data.myTimeOff.map((r) => (
+                    <li key={r.id} className="px-5 py-2.5 text-sm text-slate-700">{r.start_date} → {r.end_date} · {r.days}d</li>
+                  ))}
+                </ul>
+              </Panel>
             )}
-          </Card>
-          {data.compliance && (
-            <Card title="Compliance deadlines" action={<Link href="/compliance" className="text-sm text-brand-700 underline">Compliance center</Link>}>
-              <ul className="divide-y divide-slate-100">
-                {[...data.compliance.overdue, ...data.compliance.upcoming].map((i) => (
-                  <li key={`${i.code}-${i.dueDate}`} className="flex items-center justify-between py-2 text-sm">
-                    <span>{i.title}</span>
-                    {i.overdue ? <Badge tone="red">Overdue {i.dueDate}</Badge> : <span className="text-xs text-slate-500">{i.dueDate}</span>}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-          <Card title="Help requests" action={<Link href="/help-desk" className="text-sm text-brand-700 underline">Ask Torrey Tools</Link>}>
-            {data.openHelp.length === 0 ? <Empty>No open questions.</Empty> : (
-              <ul className="divide-y divide-slate-100">
-                {data.openHelp.slice(0, 5).map((r) => (
-                  <li key={r.id} className="flex items-center justify-between py-2 text-sm">
-                    <Link href={`/help-desk/${r.id}`} className="text-brand-700 underline">{r.subject}</Link>
-                    <Badge tone={r.status === "open" ? "yellow" : "blue"}>{r.status === "open" ? "Open" : "Answered"}</Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+          </div>
         </div>
       </div>
     );
