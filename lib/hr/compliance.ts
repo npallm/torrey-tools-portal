@@ -301,7 +301,7 @@ export function complianceCalendar(
   const until = addMonths(from, months);
   const startYear = Number(from.slice(0, 4));
   const items: CalendarItem[] = [];
-  for (let year = startYear; year <= startYear + 1; year++) {
+  for (let year = startYear; year <= Number(until.slice(0, 4)); year++) {
     for (const calendarRule of CALENDAR_RULES) {
       if (!calendarRule.requires.some((code) => applicable.has(code))) continue;
       const dueDate = calendarRule.date(year);
