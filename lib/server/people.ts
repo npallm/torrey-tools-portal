@@ -200,10 +200,10 @@ export async function getEmployeeProfile(workerId: string, viewer: CurrentUser) 
         `select d.title, a.acknowledged_at
          from hr_documents d
          left join document_acknowledgements a on a.document_id = d.id and a.worker_id = $1
-         where d.organization_id = $2 and d.requires_acknowledgement and d.archived_at is null and d.category <> 'Template'
+         where d.organization_id = $2 and d.requires_acknowledgement and d.archived_at is null and ($3 or d.category <> 'Template')
            and (d.worker_id is null or d.worker_id = $1)
          order by d.title`,
-        [workerId, organizationId],
+        [workerId, organizationId, isAdmin(viewer)],
       ),
       pool.query<{ course_name: string; completed_on: string; expires_on: string | null }>(
         `select course_name, completed_on, expires_on from training_records
