@@ -31,7 +31,7 @@ export default async function EmployeeProfilePage({ params }: { params: Promise<
     const facts: [string, React.ReactNode][] = [
       ["Employee #", person.employeeNumber ?? "—"],
       ["Department", person.department ?? "—"],
-      ["Manager", person.managerId ? <Link className="text-brand-700 underline" href={`/employees/${person.managerId}`}>{person.managerName}</Link> : "—"],
+      ["Manager", !person.managerId ? "—" : !data.managerViewable ? person.managerName : <Link className="text-brand-700 underline" href={`/employees/${person.managerId}`}>{person.managerName}</Link>],
       ["Location", `${person.location ?? "—"}${person.workState ? ` (${person.workState})` : ""}`],
       ["Type", `${typeLabel(person)} · ${person.flsaStatus === "exempt" ? "Exempt" : "Non-exempt"}`],
       ["Scheduled hours", `${person.scheduledWeeklyHours} / week`],

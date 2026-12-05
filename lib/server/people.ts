@@ -237,6 +237,7 @@ export async function getEmployeeProfile(workerId: string, viewer: CurrentUser) 
       employerEmployees,
       showCompensation,
       isAdminViewer: isAdmin(viewer),
+      managerViewable: !!person.managerId && canViewWorkerRecord(viewer, person.managerId, people),
     };
   });
 }
