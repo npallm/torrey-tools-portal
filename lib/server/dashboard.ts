@@ -62,7 +62,7 @@ export async function getDashboard(viewer: CurrentUser) {
     if (!t.due_date || t.due_date > soon) continue;
     focus.push({ key: `t-${t.id}`, area: t.kind === "onboarding" ? "Onboarding" : "Offboarding", title: t.label, detail: t.workerName, href: `/${t.kind}`, due: t.due_date, severity: t.overdue ? "overdue" : "due" });
   }
-  for (const r of pendingApprovals) focus.push({ key: `p-${r.id}`, area: "Time off", title: `Approve ${r.name}'s ${r.pto_type} request`, detail: `${r.start_date} → ${r.end_date} · ${r.days}d`, href: "/pto", due: r.start_date, severity: r.start_date <= soon ? "due" : "action" });
+  for (const r of pendingApprovals) focus.push({ key: `p-${r.id}`, area: "Time off", title: `Approve ${r.name}'s ${r.pto_type} request`, detail: `${r.start_date} → ${r.end_date} · ${r.days}d`, href: "/pto", due: r.start_date, severity: r.start_date < asOf ? "overdue" : r.start_date <= soon ? "due" : "action" });
   for (const r of openHelp) {
     const consultantTurn = viewer.role === "consultant" && r.status === "open";
     const requesterTurn = r.requested_by === viewer.id && r.status === "waiting_on_client";
