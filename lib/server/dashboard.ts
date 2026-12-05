@@ -67,7 +67,7 @@ export async function getDashboard(viewer: CurrentUser) {
     const consultantTurn = viewer.role === "consultant" && r.status === "open";
     const requesterTurn = r.requested_by === viewer.id && r.status === "waiting_on_client";
     if (!consultantTurn && !requesterTurn) continue;
-    focus.push({ key: `h-${r.id}`, area: "Help desk", title: r.subject, detail: consultantTurn ? `${r.requester} is waiting for a reply` : "Torrey Tools replied — your turn", href: `/help-desk/${r.id}`, due: null, severity: r.priority === "urgent" ? "overdue" : "action" });
+    focus.push({ key: `h-${r.id}`, area: "Help desk", title: r.subject, detail: consultantTurn ? `${r.requester} is waiting for a reply` : "Torrey Tools replied — your turn", href: `/help-desk/${r.id}`, due: null, severity: r.priority === "urgent" ? "due" : "action" });
   }
   for (const c of cases?.cases ?? []) {
     if (c.status !== "action_pending" && c.priority !== "high") continue;
