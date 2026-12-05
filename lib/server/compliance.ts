@@ -1,4 +1,5 @@
 import type { CurrentUser } from "@/lib/auth/session-core";
+import { addMonths } from "@/lib/hr/dates";
 import { complianceCalendar, evaluateObligations, exemptSalaryFindings, type OrgProfile } from "@/lib/hr/compliance";
 import { harassmentTrainingStatus, TRAINING_COURSES, trainingExpiry } from "@/lib/hr/training";
 import { demoOrganizationId, today, withFeatureDatabase } from "./common";
@@ -15,7 +16,7 @@ export function orgProfile(people: DirectoryPerson[], asOf: string): OrgProfile 
   const fullTime = employees.filter((person) => person.scheduledWeeklyHours >= 30);
   const partTimeMonthlyHours = employees
     .filter((person) => person.scheduledWeeklyHours < 30)
-    .reduce((sum, person) => sum + (person.scheduledWeeklyHours * 52) / 12, 0);
+    .reduce((sum, person) => sum + Math.min(120, (person.scheduledWeeklyHours * 52) / 12), 0);
   return { asOf, employees: employees.length, fullTimeEmployees: fullTime.length, partTimeMonthlyHours, employeesByState, unknownStateEmployees };
 }
 
@@ -40,10 +41,13 @@ export async function getComplianceCenter(viewer: CurrentUser) {
     const profile = orgProfile(people, asOf);
     const obligations = evaluateObligations(profile);
     const done = new Map(completions.rows.map((row) => [`${row.obligation_code}:${row.due_date}`, row]));
-    const calendar = complianceCalendar(obligations, asOf.slice(0, 8) + "01", 13).map((item) => {
-      const completion = done.get(`${item.code}:${item.dueDate}`);
-      return { ...item, completedAt: completion?.completed_at.toISOString().slice(0, 10) ?? null, completedBy: completion?.completed_by ?? null, overdue: !completion && item.dueDate < asOf };
-    });
+    const monthStart = asOf.slice(0, 8) + "01";
+    const calendar = complianceCalendar(obligations, addMonths(monthStart, -12), 25)
+      .map((item) => {
+        const completion = done.get(`${item.code}:${item.dueDate}`);
+        return { ...item, completedAt: completion?.completed_at.toISOString().slice(0, 10) ?? null, completedBy: completion?.completed_by ?? null, overdue: !completion && item.dueDate < asOf };
+      })
+      .filter((item) => item.dueDate >= monthStart || item.overdue);
     const employees = people.filter((person) => person.workerType === "employee");
     const supervisors = new Set(people.flatMap((person) => (person.managerId ? [person.managerId] : [])));
     const harassmentApplies = obligations.find((item) => item.code === "ca_harassment_training")?.applicability !== "not_applicable";
