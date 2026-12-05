@@ -80,12 +80,14 @@ describe("leave eligibility", () => {
     expect(leaveEligibility({ ...base, serviceStart: "2025-09-01" })[0].status).toBe("not_eligible");
     expect(leaveEligibility({ ...base, hoursLast12Months: 900 })[0].status).toBe("not_eligible");
     expect(leaveEligibility({ ...base, hoursLast12Months: null })[0].status).toBe("review");
+    expect(leaveEligibility({ ...base, hoursLast12Months: null, scheduledAnnualHours: 1040 })[0].status).toBe("review");
   });
   it("applies CFRA to small California employers only", () => {
     const small = leaveEligibility({ ...base, employerEmployees: 8 });
     expect(small.find((r) => r.law === "FMLA")?.status).toBe("not_eligible");
     expect(small.find((r) => r.law === "CFRA")?.status).toBe("eligible");
     expect(leaveEligibility({ ...base, workState: "TX" }).some((r) => r.law === "CFRA")).toBe(false);
+    expect(leaveEligibility({ ...base, employerEmployees: 8, workState: null }).find((r) => r.law === "CFRA")?.status).toBe("review");
   });
 });
 

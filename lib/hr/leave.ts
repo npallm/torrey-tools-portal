@@ -34,7 +34,7 @@ function evaluate(
     reasons.push("Less than 12 months of service.");
   }
   const hours = input.hoursLast12Months ?? input.scheduledAnnualHours;
-  if (hours < 1250) {
+  if (hours < 1250 && input.hoursLast12Months !== null) {
     status = "not_eligible";
     reasons.push(`${Math.round(hours).toLocaleString()} hours in the last 12 months (needs 1,250).`);
   } else if (input.hoursLast12Months === null && status === "eligible") {
@@ -51,5 +51,9 @@ export function leaveEligibility(input: LeaveEligibilityInput): LeaveEligibility
     evaluate("FMLA", input, 50, ["Confirm 50 employees within 75 miles of the worksite."]),
   ];
   if (input.workState === "CA") results.push(evaluate("CFRA", input, 5));
+  if (input.workState === null) {
+    const cfra = evaluate("CFRA", input, 5);
+    if (cfra.status !== "not_eligible") results.push({ ...cfra, status: "review", reasons: ["Work state is missing; CFRA applies if they work in California.", ...cfra.reasons] });
+  }
   return results;
 }
