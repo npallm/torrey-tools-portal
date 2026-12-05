@@ -115,7 +115,7 @@ export async function loadDirectory(pool: Pool, organizationId: string): Promise
 }
 
 export function canViewCompensation(viewer: CurrentUser): boolean {
-  return viewer.role === "consultant" || viewer.canViewCompensation;
+  return viewer.canViewCompensation;
 }
 
 /** Admins see everyone; managers see themselves and their supervisory org; employees see themselves. */
@@ -200,7 +200,7 @@ export async function getEmployeeProfile(workerId: string, viewer: CurrentUser) 
         `select d.title, a.acknowledged_at
          from hr_documents d
          left join document_acknowledgements a on a.document_id = d.id and a.worker_id = $1
-         where d.organization_id = $2 and d.requires_acknowledgement and d.archived_at is null
+         where d.organization_id = $2 and d.requires_acknowledgement and d.archived_at is null and d.category <> 'Template'
            and (d.worker_id is null or d.worker_id = $1)
          order by d.title`,
         [workerId, organizationId],

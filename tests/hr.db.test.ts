@@ -22,12 +22,14 @@ async function userWhere(where: string): Promise<CurrentUser> {
 
 databaseDescribe("HR basics against Postgres", () => {
   let consultant: CurrentUser;
+  let hrAdmin: CurrentUser;
   let employee: CurrentUser;
   let manager: CurrentUser;
   let outsider: CurrentUser;
 
   beforeAll(async () => {
     consultant = await userWhere("u.role = 'consultant'");
+    hrAdmin = await userWhere("u.role = 'client_admin' and u.can_view_compensation");
     manager = await userWhere("u.role = 'manager' and exists (select 1 from job_assignments j join portal_users e on e.worker_id = j.worker_id and e.role = 'employee' where j.manager_worker_id = u.worker_id and j.effective_to is null)");
     employee = await userWhere(`u.role = 'employee' and u.worker_id in (select worker_id from job_assignments where manager_worker_id = '${manager.workerId}' and effective_to is null)`);
     outsider = await userWhere(`u.role = 'employee' and u.id <> '${employee.id}' and u.worker_id not in (select worker_id from job_assignments where manager_worker_id = '${manager.workerId}' and effective_to is null)`);
@@ -38,9 +40,10 @@ databaseDescribe("HR basics against Postgres", () => {
   });
 
   it("loads the real directory and hides salary without permission", async () => {
-    const admin = await getDirectory(consultant);
+    const admin = await getDirectory(hrAdmin);
     expect(admin.people.length).toBeGreaterThan(40);
     expect(admin.people.some((p) => p.annualSalary !== null)).toBe(true);
+    expect((await getDirectory(consultant)).people.every((p) => p.annualSalary === null)).toBe(consultant.canViewCompensation === false);
     const staff = await getDirectory(employee);
     expect(staff.people.every((p) => p.annualSalary === null)).toBe(true);
     expect(staff.people.filter((p) => p.viewable).map((p) => p.id)).toEqual([employee.workerId]);
