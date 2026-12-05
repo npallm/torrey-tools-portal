@@ -65,22 +65,24 @@ export function Sidebar({ user }: { user: CurrentUser | null }) {
   const current = activeHref(pathname, [home.href, ...groups.flatMap((group) => group.items.map((item) => item.href))]);
   const currentGroup = groups.find((group) => group.items.some((item) => item.href === current))?.id;
 
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  // `saved` holds only the user's own toggles (persisted); `revealed` is the group opened for the current page.
+  const [saved, setSaved] = useState<Record<string, boolean>>({});
+  const [revealed, setRevealed] = useState<string | undefined>(currentGroup);
   useEffect(() => {
     try {
-      const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}");
-      if (saved && typeof saved === "object") setOpen(saved);
+      const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}");
+      if (stored && typeof stored === "object") setSaved(stored);
     } catch {}
   }, []);
   useEffect(() => {
-    if (currentGroup) setOpen((prev) => (prev[currentGroup] ? prev : { ...prev, [currentGroup]: true }));
-  }, [currentGroup]);
-  const toggle = (id: string) =>
-    setOpen((prev) => {
-      const next = { ...prev, [id]: !prev[id] };
-      try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
-      return next;
-    });
+    setRevealed(currentGroup);
+  }, [pathname, currentGroup]);
+  const toggle = (id: string, expanded: boolean) => {
+    if (expanded && revealed === id) setRevealed(undefined);
+    const next = { ...saved, [id]: !expanded };
+    setSaved(next);
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
+  };
 
   return (
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white">
@@ -93,13 +95,13 @@ export function Sidebar({ user }: { user: CurrentUser | null }) {
           {home.label}
         </Link>
         {groups.map((group) => {
-          const expanded = open[group.id] ?? group.id === currentGroup;
+          const expanded = revealed === group.id || !!saved[group.id];
           const panelId = `nav-${group.id}`;
           return (
             <div key={group.id} className="flex flex-col">
               <button
                 type="button"
-                onClick={() => toggle(group.id)}
+                onClick={() => toggle(group.id, expanded)}
                 aria-expanded={expanded}
                 aria-controls={panelId}
                 className={`flex items-center justify-between rounded-md px-3 py-2 text-left text-sm font-semibold hover:bg-slate-50 ${group.id === currentGroup ? "text-brand-700" : "text-slate-800"}`}
