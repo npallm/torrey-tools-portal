@@ -6,6 +6,7 @@ import { getComplianceCenter, recordTraining } from "@/lib/server/compliance";
 import { acknowledgeDocument, getDocument, getDocumentLibrary } from "@/lib/server/documents";
 import { addCaseNote, getCaseDetail, openCase, updateCaseStatus } from "@/lib/server/erCases";
 import { createHelpRequest, getHelpRequest, getHelpRequests, replyToHelpRequest } from "@/lib/server/helpDesk";
+import { getDashboard } from "@/lib/server/dashboard";
 import { getDirectory, getEmployeeProfile } from "@/lib/server/people";
 import { decidePtoRequest, getTimeOffDashboard, submitPtoRequest } from "@/lib/server/timeOff";
 
@@ -139,5 +140,21 @@ databaseDescribe("HR basics against Postgres", () => {
     const outbox = await getPool().query("select to_email from outbox_messages where related_id = $1", [id]);
     expect(outbox.rows.map((r) => r.to_email)).toContain(manager.email);
     await getPool().query("delete from outbox_messages where related_id = $1", [id]);
+  });
+
+  it("builds a prioritized consultant dashboard and hides admin data from employees", async () => {
+    const admin = await getDashboard(consultant);
+    expect(admin.metrics.headcount).toBeGreaterThan(0);
+    const rank = { overdue: 0, due: 1, action: 2 };
+    const ranks = admin.focus.map((item) => rank[item.severity]);
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+    expect(admin.timeline.every((item, i, all) => i === 0 || all[i - 1].date <= item.date)).toBe(true);
+    expect(admin.timeline.every((item) => item.date >= admin.asOf)).toBe(true);
+
+    const mine = await getDashboard(employee);
+    expect(mine.admin).toBe(false);
+    expect(mine.metrics.activeCases).toBe(0);
+    expect(mine.openSurveys).toEqual([]);
+    expect(mine.focus.some((item) => item.area === "Compliance" || item.area === "Employee relations")).toBe(false);
   });
 });

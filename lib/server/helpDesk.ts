@@ -25,8 +25,8 @@ function seesAll(viewer: CurrentUser) {
 export async function getHelpRequests(viewer: CurrentUser) {
   return withFeatureDatabase(async (pool) => {
     const organizationId = await demoOrganizationId(pool);
-    const result = await pool.query<{ id: string; subject: string; category: string; priority: string; status: string; requester: string; created_at: Date; updated_at: Date; message_count: string }>(
-      `select r.id, r.subject, r.category, r.priority, r.status, coalesce(u.display_name, u.email) as requester,
+    const result = await pool.query<{ id: string; subject: string; category: string; priority: string; status: string; requested_by: string; requester: string; created_at: Date; updated_at: Date; message_count: string }>(
+      `select r.id, r.subject, r.category, r.priority, r.status, r.requested_by, coalesce(u.display_name, u.email) as requester,
               r.created_at, r.updated_at, (select count(*) from help_request_messages m where m.request_id = r.id) as message_count
        from help_requests r join portal_users u on u.id = r.requested_by
        where r.organization_id = $1 and ($2 or r.requested_by = $3)
