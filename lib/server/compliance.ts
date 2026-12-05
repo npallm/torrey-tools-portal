@@ -47,7 +47,7 @@ export async function getComplianceCenter(viewer: CurrentUser) {
         const completion = done.get(`${item.code}:${item.dueDate}`);
         return { ...item, completedAt: completion?.completed_at.toISOString().slice(0, 10) ?? null, completedBy: completion?.completed_by ?? null, overdue: !completion && item.dueDate < asOf };
       })
-      .filter((item) => item.dueDate >= monthStart || item.overdue);
+      .filter((item) => item.dueDate >= monthStart || item.overdue || (item.completedAt !== null && item.completedAt >= monthStart));
     const employees = people.filter((person) => person.workerType === "employee");
     const supervisors = new Set(people.flatMap((person) => (person.managerId ? [person.managerId] : [])));
     const harassmentApplies = obligations.find((item) => item.code === "ca_harassment_training")?.applicability !== "not_applicable";
