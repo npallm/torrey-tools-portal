@@ -6,6 +6,17 @@ import { managerChain } from "@/lib/org/hierarchy";
 import { demoOrganizationId, today, withFeatureDatabase } from "./common";
 import { loadDirectory } from "./people";
 
+/** Latest job assignment, including for workers who have already left the active roster. */
+const LAST_ASSIGNMENT = `
+  select coalesce(j.work_state, l.state) as work_state, j.manager_worker_id
+  from job_assignments j left join locations l on l.id = j.location_id
+  where j.worker_id = c.worker_id order by j.effective_from desc limit 1`;
+
+function managesWorker(viewerWorkerId: string | null, lastManagerId: string | null, people: { id: string; managerId: string | null; name: string }[]) {
+  if (!viewerWorkerId || !lastManagerId) return false;
+  return lastManagerId === viewerWorkerId || managerChain(lastManagerId, people).includes(viewerWorkerId);
+}
+
 export type ChecklistKind = "onboarding" | "offboarding";
 
 export async function getChecklistDashboard(viewer: CurrentUser, kind: ChecklistKind) {
@@ -13,10 +24,11 @@ export async function getChecklistDashboard(viewer: CurrentUser, kind: Checklist
     const organizationId = await demoOrganizationId(pool);
     const people = await loadDirectory(pool, organizationId);
     const [checklists, tasks, templates] = await Promise.all([
-      pool.query<{ id: string; worker_id: string; name: string; worker_name: string; anchor_date: string; separation_type: SeparationType | null }>(
+      pool.query<{ id: string; worker_id: string; name: string; worker_name: string; anchor_date: string; separation_type: SeparationType | null; work_state: string | null; last_manager_id: string | null }>(
         `select c.id, c.worker_id, c.name, coalesce(w.preferred_name, w.first_name) || ' ' || w.last_name as worker_name,
-                c.anchor_date, c.separation_type
+                c.anchor_date, c.separation_type, last.work_state, last.manager_worker_id as last_manager_id
          from worker_checklists c join workers w on w.id = c.worker_id
+         left join lateral (${LAST_ASSIGNMENT}) last on true
          where c.organization_id = $1 and c.kind = $2 order by c.anchor_date desc`,
         [organizationId, kind],
       ),
@@ -33,23 +45,21 @@ export async function getChecklistDashboard(viewer: CurrentUser, kind: Checklist
       ),
     ]);
     const admin = isAdmin(viewer);
-    const visible = (workerId: string) =>
-      admin || workerId === viewer.workerId || (!!viewer.workerId && managerChain(workerId, people).includes(viewer.workerId));
-    const states = new Map(people.map((person) => [person.id, person.workState]));
     const asOf = today();
-    const rows = checklists.rows.filter((row) => visible(row.worker_id)).map((row) => {
+    const rows = checklists.rows.filter((row) => admin || row.worker_id === viewer.workerId || managesWorker(viewer.workerId, row.last_manager_id, people)).map((row) => {
+      const manages = managesWorker(viewer.workerId, row.last_manager_id, people);
       const items = tasks.rows.filter((task) => task.checklist_id === row.id).map((task) => ({
         ...task,
         overdue: !task.completed_at && !!task.due_date && task.due_date < asOf,
         canComplete: admin || (task.owner_role === "employee" && row.worker_id === viewer.workerId)
-          || (task.owner_role === "manager" && !!viewer.workerId && managerChain(row.worker_id, people).includes(viewer.workerId)),
+          || (task.owner_role === "manager" && manages),
       }));
       return {
         ...row,
         tasks: items,
         done: items.filter((task) => task.completed_at).length,
         finalPay: kind === "offboarding" && row.separation_type
-          ? finalPayDeadline(states.get(row.worker_id) ?? "CA", row.separation_type, row.anchor_date)
+          ? finalPayDeadline(row.work_state, row.separation_type, row.anchor_date)
           : null,
       };
     });
@@ -109,8 +119,10 @@ export async function startChecklist(input: { workerId: string; templateId: stri
 export async function setChecklistTaskDone(input: { taskId: string; done: boolean; viewer: CurrentUser }) {
   return withFeatureDatabase(async (pool) => {
     const organizationId = await demoOrganizationId(pool);
-    const task = await pool.query<{ owner_role: string; worker_id: string }>(
-      `select t.owner_role, c.worker_id from checklist_tasks t join worker_checklists c on c.id = t.checklist_id
+    const task = await pool.query<{ owner_role: string; worker_id: string; last_manager_id: string | null }>(
+      `select t.owner_role, c.worker_id, last.manager_worker_id as last_manager_id
+       from checklist_tasks t join worker_checklists c on c.id = t.checklist_id
+       left join lateral (${LAST_ASSIGNMENT}) last on true
        where t.id = $1 and t.organization_id = $2`,
       [input.taskId, organizationId],
     );
@@ -119,7 +131,7 @@ export async function setChecklistTaskDone(input: { taskId: string; done: boolea
     let allowed = isAdmin(input.viewer) || (row.owner_role === "employee" && row.worker_id === input.viewer.workerId);
     if (!allowed && row.owner_role === "manager" && input.viewer.workerId) {
       const people = await loadDirectory(pool, organizationId);
-      allowed = managerChain(row.worker_id, people).includes(input.viewer.workerId);
+      allowed = managesWorker(input.viewer.workerId, row.last_manager_id, people);
     }
     if (!allowed) throw new Error("This task is assigned to someone else.");
     await pool.query(
