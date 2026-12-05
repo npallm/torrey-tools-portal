@@ -22,6 +22,8 @@ export const navGroups: { id: string; title: string; items: NavItem[] }[] = [
     { href: "/one-on-ones", label: "1:1s" },
     { href: "/feedback", label: "Peer feedback", roles: ["client_admin", "consultant", "manager"] },
     { href: "/succession", label: "Succession", admin: true },
+    { href: "/offboarding", label: "Offboarding", roles: ["client_admin", "consultant", "manager"] },
+    { href: "/er-cases", label: "Employee Relations", admin: true },
   ] },
   { id: "rewards", title: "Total Rewards", items: [
     { href: "/analytics", label: "Analytics", admin: true },
@@ -29,10 +31,8 @@ export const navGroups: { id: string; title: string; items: NavItem[] }[] = [
   ] },
   { id: "operations", title: "People Operations", items: [
     { href: "/employees", label: "Employee Directory" },
-    { href: "/offboarding", label: "Offboarding", roles: ["client_admin", "consultant", "manager"] },
     { href: "/documents", label: "Documents" },
     { href: "/compliance", label: "Compliance", admin: true },
-    { href: "/er-cases", label: "Employee Relations", admin: true },
     { href: "/help-desk", label: "Ask Torrey Tools" },
     { href: "/integrations", label: "Integrations", admin: true },
     { href: "/outbox", label: "Outbox", admin: true },
