@@ -15,6 +15,7 @@ import { tenureBand } from "../lib/surveys/results";
 import { refreshManagerSurveySnapshots } from "../lib/server/surveys";
 import { proposedRating } from "../lib/talent/reviews";
 import { seedChangeRequests } from "../lib/seed/changeRequests";
+import { seedHrBasics } from "./seedHrBasics";
 
 const cents = (amount: number) => Math.round(amount * 100);
 
@@ -978,6 +979,8 @@ export async function seedDemo(pool: Pool): Promise<void> {
       hrbpPositionId,
       vacantPositionId,
     });
+
+    await seedHrBasics(client, organizationId);
 
     for (const metric of Object.values(METRICS)) {
       await client.query(

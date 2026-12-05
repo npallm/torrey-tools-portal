@@ -2,14 +2,17 @@
 
 Client portal for Torrey Tools HR consulting — covers core HR work and read-only payroll analytics:
 
-- **Dashboard** — quick counts and pending items
-- **Employee Directory** — roles, departments, managers, status
+- **Dashboard** — live approvals, checklist tasks, compliance deadlines and help requests
+- **Employee Directory** — live roster with search and an employee record (job, comp, leave, training, acknowledgements)
 - **Change Requests** — submit and review employee changes (title, comp, schedule, status)
-- **Time Off** — PTO requests and approvals
+- **Time Off** — PTO requests with manager approval, leaves of absence, FMLA/CFRA eligibility screen
 - **Analytics** — HR metrics with one switchable chart at a time, including read-only labor-cost analytics
 - **Integrations** — Finch API client to sync data from 200+ HRIS/payroll providers
-- **Documents** — policies, handbook, forms, compliance records
-- **Onboarding** — new-hire checklists
+- **Documents** — policies, handbook, forms and templates with acknowledgement tracking
+- **Onboarding / Offboarding** — template checklists with owners and due dates; California final-pay deadline
+- **Compliance center** — headcount-triggered federal/CA obligations, filing calendar, exempt-salary check, harassment-training tracker
+- **Employee relations** — confidential case log (complaints, investigations, PIPs, accommodations) with a notes timeline
+- **Ask Torrey Tools** — HR help desk threads between clients and consultants
 - **Reviews** — performance review cycles
 - **Surveys** — manager-effectiveness surveys published at close
 - **1:1 tracking** — private participant notes, agendas and action items
